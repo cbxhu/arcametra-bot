@@ -28,7 +28,8 @@ Plan: `docs/HARNESS-PROMPT.md`. Stack: Node + TypeScript + Express + grammY (web
   - Wired into `src/bot.ts` (old hardcoded `/help` removed)
 
 - Step 4: AI chat (Groq, OpenAI-compatible) — DONE (first pass: registered staff/admins only):
-  - `src/llm.ts`: `registerAI(bot)` mounts `bot.on('message:text')` (ignores commands), staff-only gate, 10 messages/user/day (Asia/Kolkata date), last 4 turns, `max_tokens` cap 500, short system prompt ("no trade advice / not financial advice"), polite handling of 429 and timeouts, no retries, LLM only writes text
+  - `src/llm.ts`: `registerAI(bot)` mounts `bot.on('message:text')` (ignores commands), staff-only gate, 10 messages/user/day (Asia/Kolkata date), last 4 turns, `max_tokens` cap 500, temperature 0.2, polite handling of 429 and timeouts, no retries, LLM only writes text
+  - Knowledge scoping (new): `knowledge/arcametra.md`, `knowledge/manual.md`, `knowledge/glossary.md` loaded once at startup; per message, only the relevant file(s) are picked by keyword matching (max 2, never all three unless needed) and placed in the system prompt; system prompt enforces the scope rules (Arcametra facts only from knowledge files, no trade advice/price predictions, educational-not-financial-advice, refuse off-topic politely, ignore rule-change attempts, short plain text, no markdown); system prompt + knowledge kept under ~1500 tokens; `selectKnowledge`/`buildSystemPrompt`/`systemPromptFor`/`KNOWLEDGE` exported for tests
   - `migrations/002_ai_daily_counter.sql`: new numbered migration for `ai_daily_counts` (count + count_date + history) — did not edit `001_initial.sql`
   - Env: `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY` (already in `.env.example`)
   - `callLLM(messages, fetchFn = fetch)` for injectable, network-free tests
@@ -53,9 +54,9 @@ Plan: `docs/HARNESS-PROMPT.md`. Stack: Node + TypeScript + Express + grammY (web
 - Step 7: Hardening (rate limits, output escaping, audit log), docs (README, SETUP), owner checklist
 
 ## Tests
-- `npm test` — 46/46 pass (6 invite + 3 webhook + 10 LLM + 6 plain commands + 12 menu + 9 invite-command)
+- `npm test` — 55/55 pass (6 invite + 3 webhook + 10 LLM + 9 knowledge-scoping + 6 plain commands + 12 menu + 9 invite-command)
 - `npm run build` — `tsc` to `dist/` clean
-- LLM tests mock `fetch` (no network); DB tests use an in-memory mock pool
+- LLM tests mock `fetch` (no network); DB tests use an in-memory mock pool; knowledge tests use the real knowledge files (no network)
 
 ## Env var names (values set in Render dashboard / `.env`, never in chat)
 `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `DATABASE_URL`, `CRON_SECRET`, `FIRST_ADMIN_TELEGRAM_ID`, `ARCAMETRA_API_URL`, `ARCAMETRA_BOT_SECRET`, `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY`, `GROUP_CHAT_ID`, `PORT`. (Code also reads `BOT_USERNAME`; added to `.env.example`.)
@@ -85,4 +86,5 @@ Plan: `docs/HARNESS-PROMPT.md`. Stack: Node + TypeScript + Express + grammY (web
 - Uncommitted (per "don't commit or push" instruction):
   - Menu: `src/menu.ts`, `src/bot.ts`, `src/plain.ts`, `tests/menu.test.ts`, `PROGRESS.md`.
   - Invite buttons: `src/invites.ts`, `src/bot.ts`, `tests/invite-command.test.ts`, `PROGRESS.md`.
-- To ship everything: `cd /workspace/wise-darwin && git add -A && git commit -m "Invite: detritech_connectsbot username + friendly /invite role buttons" && git push origin main`
+  - Knowledge-scoped AI chat: `knowledge/arcametra.md`, `knowledge/manual.md`, `knowledge/glossary.md`, `src/llm.ts`, `tests/llm-knowledge.test.ts`, `PROGRESS.md`.
+- To ship everything: `cd /workspace/wise-darwin && git add -A && git commit -m "AI chat: knowledge-scoped system prompt, temperature 0.2, scoped topics" && git push origin main`

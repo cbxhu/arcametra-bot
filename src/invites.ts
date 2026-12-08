@@ -153,8 +153,7 @@ export async function sendInviteLink(
   }
   await auditLog(actorId, 'create_invite', `role=${result.role}`);
   await ctx.reply(
-    `✅ Invite created for *${result.role}*:\n${result.link}\n\nSingle-use, expires in 24 hours.`,
-    { parse_mode: 'Markdown' }
+    `✅ Invite created for ${result.role}:\n${result.link}\n\nSingle-use, expires in 24 hours.`
   );
 }
 
