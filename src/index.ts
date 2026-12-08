@@ -32,16 +32,22 @@ app.get('/health', async (_req, res) => {
 });
 
 // Telegram webhook — verifies secret_token automatically via grammY
-app.use(
+// Express adapter: wrong/missing secret -> 401, valid secret -> 200
+app.post(
   '/webhook',
   express.json(),
-  webhookCallback(
-    bot,
-    'callback',
-    'throw',
-    undefined,
-    process.env.TELEGRAM_WEBHOOK_SECRET
-  )
+  webhookCallback(bot, 'express', {
+    secretToken: process.env.TELEGRAM_WEBHOOK_SECRET?.trim(),
+  })
+);
+
+// Express error middleware — logs err.message and err.stack
+app.use(
+  (err: Error, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+    console.error(err.message);
+    console.error(err.stack);
+    res.status(500).json({ ok: false, error: err.message || 'Internal Server Error' });
+  }
 );
 
 app.listen(port, () => {
