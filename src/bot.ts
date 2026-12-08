@@ -10,6 +10,7 @@ import {
 } from './invites.js';
 import { registerPlainCommands } from './plain.js';
 import { registerAI } from './llm.js';
+import { registerMenu, showMainMenu } from './menu.js';
 
 export const bot = new Bot(process.env.TELEGRAM_BOT_TOKEN!);
 
@@ -27,14 +28,13 @@ bot.command('start', async (ctx) => {
     const result = await redeemInvite(code, id);
     if ('error' in result) {
       await ctx.reply(result.error);
-      return;
+    } else {
+      await auditLog(id, 'redeem_invite', `role=${result.role}`);
+      await ctx.reply(
+        `✅ You're registered as *${result.role}*. Use /whoami to check your role.`,
+        { parse_mode: 'Markdown' }
+      );
     }
-    await auditLog(id, 'redeem_invite', `role=${result.role}`);
-    await ctx.reply(
-      `✅ You're registered as *${result.role}*. Use /whoami to check your role.`,
-      { parse_mode: 'Markdown' }
-    );
-    return;
   }
 
   const role = await getRole(id);
@@ -50,6 +50,8 @@ bot.command('start', async (ctx) => {
       { parse_mode: 'Markdown' }
     );
   }
+
+  await showMainMenu(ctx);
 });
 
 // ---- /whoami ----
@@ -138,9 +140,11 @@ bot.command('staff', async (ctx) => {
   await ctx.reply(`*Staff:*\n${lines.join('\n')}`, { parse_mode: 'Markdown' });
 });
 
-// Register plain database commands (/plan, /expiry, /support, /help) and AI chat.
+// Register plain database commands (/plan, /expiry, /support, /help), AI chat,
+// and the inline-keyboard main menu (/start and /menu).
 registerPlainCommands(bot);
 registerAI(bot);
+registerMenu(bot);
 
 // Error handler
 bot.catch((err) => {

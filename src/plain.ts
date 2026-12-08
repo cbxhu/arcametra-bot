@@ -34,49 +34,56 @@ export async function getCustomer(telegramId: bigint) {
 }
 
 // ---- /plan ----
-export async function planCommand(ctx: Context): Promise<void> {
-  const id = BigInt(ctx.from!.id);
-  const customer = await getCustomer(id);
+export async function planText(telegramId: bigint): Promise<string> {
+  const customer = await getCustomer(telegramId);
   if (!customer) {
-    await ctx.reply(
+    return (
       'You are not linked to a Max account. Connect your Arcametra account on the Plans page, then use /start <token>.'
     );
-    return;
   }
-  await ctx.reply(`Your plan: *${customer.plan}*.`, { parse_mode: 'Markdown' });
+  return `Your plan: *${customer.plan}*.`;
+}
+
+export async function planCommand(ctx: Context): Promise<void> {
+  await ctx.reply(await planText(BigInt(ctx.from!.id)));
 }
 
 // ---- /expiry ----
-export async function expiryCommand(ctx: Context): Promise<void> {
-  const id = BigInt(ctx.from!.id);
-  const customer = await getCustomer(id);
+export async function expiryText(telegramId: bigint): Promise<string> {
+  const customer = await getCustomer(telegramId);
   if (!customer) {
-    await ctx.reply(
+    return (
       'You are not linked to a Max account. Connect your Arcametra account on the Plans page, then use /start <token>.'
     );
-    return;
   }
   const expiry = customer.plan_expires_at
     ? new Date(customer.plan_expires_at).toLocaleDateString('en-IN', {
         timeZone: 'Asia/Kolkata',
       })
     : 'unknown';
-  await ctx.reply(`Your plan expires on: *${expiry}*.`, { parse_mode: 'Markdown' });
+  return `Your plan expires on: *${expiry}*.`;
+}
+
+export async function expiryCommand(ctx: Context): Promise<void> {
+  await ctx.reply(await expiryText(BigInt(ctx.from!.id)));
 }
 
 // ---- /support ----
+export function supportText(): string {
+  return `*Arcametra support*\n\n${listLines()}\n\nTalk to a live human agent: /agent\n\nThis bot is not a financial adviser and gives no trade advice.`;
+}
+
 export async function supportCommand(ctx: Context): Promise<void> {
-  await ctx.reply(
-    `*Arcametra support*\n\n${listLines()}\n\nTalk to a live human agent: /agent\n\nThis bot is not a financial adviser and gives no trade advice.`,
-    { parse_mode: 'Markdown' }
-  );
+  await ctx.reply(supportText());
 }
 
 // ---- /help ----
+export function helpText(): string {
+  return `*Available commands:*\n${listLines()}`;
+}
+
 export async function helpCommand(ctx: Context): Promise<void> {
-  await ctx.reply(`*Available commands:*\n${listLines()}`, {
-    parse_mode: 'Markdown',
-  });
+  await ctx.reply(helpText(), { parse_mode: 'Markdown' });
 }
 
 export function registerPlainCommands(bot: Bot): void {

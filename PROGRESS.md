@@ -33,6 +33,13 @@ Plan: `docs/HARNESS-PROMPT.md`. Stack: Node + TypeScript + Express + grammY (web
   - Env: `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY` (already in `.env.example`)
   - `callLLM(messages, fetchFn = fetch)` for injectable, network-free tests
 
+- Menu: button-driven main menu (inline keyboards) — DONE (uncommitted):
+  - `src/menu.ts`: `mainKeyboard(isStaff)` (My Plan / Ask AI / Talk to an Agent / Help, plus Staff + Tickets for staff), `showMainMenu(ctx)` (send on command, edit on button tap), `onMenuCallback(ctx)` handling `menu:plan`/`menu:ai`/`menu:agent`/`menu:help`/`menu:staff`/`menu:tickets`, `registerMenu(bot)`
+  - `/start` now ends by showing the main menu; `/menu` registered; `/agent` handler is a pluggable option (default: "coming soon — use /support") for Step 5
+  - `src/plain.ts` refactored: `planText`/`expiryText`/`helpText`/`supportText` exported, command functions delegate to them
+  - `src/bot.ts`: wired `registerMenu(bot)`; old behavior preserved (all text commands still work)
+  - `tests/menu.test.ts`: 12 tests (keyboard shape, reply vs edit, plan/ai/agent/help/staff/tickets actions)
+
 ## Steps pending
 - Step 2: Link Max customers (`/start <token>` verifies via `ARCAMETRA_API_URL` + `ARCAMETRA_BOT_SECRET`; `/cron/plan-sync`)
 - Step 5: Live agent tickets (`/agent`, Claim button, relay, `/close`, rating, `/cancel`, 15-min unclaimed, `/tickets`, `/switch`)
@@ -40,7 +47,7 @@ Plan: `docs/HARNESS-PROMPT.md`. Stack: Node + TypeScript + Express + grammY (web
 - Step 7: Hardening (rate limits, output escaping, audit log), docs (README, SETUP), owner checklist
 
 ## Tests
-- `npm test` — 25/25 pass (6 invite + 3 webhook + 10 LLM + 6 plain commands)
+- `npm test` — 38/38 pass (6 invite + 3 webhook + 10 LLM + 6 plain commands + 12 menu)
 - `npm run build` — `tsc` to `dist/` clean
 - LLM tests mock `fetch` (no network); DB tests use an in-memory mock pool
 
@@ -62,9 +69,11 @@ Plan: `docs/HARNESS-PROMPT.md`. Stack: Node + TypeScript + Express + grammY (web
 - `/plan` and `/expiry` return plan info for linked Max customers and a polite "not linked" message otherwise
 - `/help` lists only implemented commands (no `/agent`); `/support` lists commands + `/agent`
 - AI chat: registered staff can chat (Groq returns a reply); after 10 messages in an Asia/Kolkata day get "come back tomorrow, or use /agent"; non-staff get "AI chat is for registered staff only"
+- Main menu: `/start` and `/menu` show inline buttons; tapping edits the same message (no new message spam); Staff/Tickets buttons appear only for staff users
 - `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY` set in Render dashboard (values never in chat/repo)
 - Tests pass is NOT proof; the above must be verified on the phone per harness rules.
 - Do not commit `.env`, `node_modules`, or `dist`.
 
 ## Git status
-- Steps 3 and 4 committed and pushed: `src/plain.ts`, `src/llm.ts`, `src/bot.ts`, `tests/plain.test.ts`, `tests/llm.test.ts`, `migrations/002_ai_daily_counter.sql`, `PROGRESS.md`. Working tree clean.
+- Steps 3 and 4 committed and pushed: `src/plain.ts`, `src/llm.ts`, `src/bot.ts`, `tests/plain.test.ts`, `tests/llm.test.ts`, `migrations/002_ai_daily_counter.sql`, `PROGRESS.md`.
+- Menu (uncommitted, per "don't commit or push" instruction): `src/menu.ts`, `src/bot.ts`, `src/plain.ts`, `tests/menu.test.ts`, `PROGRESS.md`. To ship: `cd /workspace/wise-darwin && git add -A && git commit -m "Step: inline keyboard main menu (/menu, /start shows menu, button edits same message)" && git push origin main`
