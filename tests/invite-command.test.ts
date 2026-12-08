@@ -119,7 +119,7 @@ describe('/invite command (friendly buttons)', () => {
       await handleInviteCallback(ctx);
       assert.strictEqual(ctx._replied.length, 1);
       const text = lastLink(ctx);
-      assert.ok(text.includes('Invite created for *agent*:'), text);
+      assert.ok(text.includes('Invite created for agent:'), text);
       assert.ok(text.includes('https://t.me/detritech_connectsbot?start=inv_'), text);
       assert.ok(text.includes('Single-use, expires in 24 hours.'), text);
     });
@@ -128,7 +128,7 @@ describe('/invite command (friendly buttons)', () => {
       const ctx = makeCtx(ADMIN_ID, 'invite:co-worker');
       await handleInviteCallback(ctx);
       const text = lastLink(ctx);
-      assert.ok(text.includes('Invite created for *co-worker*:'), text);
+      assert.ok(text.includes('Invite created for co-worker:'), text);
       assert.ok(text.includes('https://t.me/detritech_connectsbot?start=inv_'), text);
     });
 
@@ -136,7 +136,7 @@ describe('/invite command (friendly buttons)', () => {
       const ctx = makeCtx(ADMIN_ID, 'invite:admin');
       await handleInviteCallback(ctx);
       const text = lastLink(ctx);
-      assert.ok(text.includes('Invite created for *admin*:'), text);
+      assert.ok(text.includes('Invite created for admin:'), text);
       assert.ok(text.includes('https://t.me/detritech_connectsbot?start=inv_'), text);
     });
 
@@ -153,7 +153,7 @@ describe('/invite command (friendly buttons)', () => {
       const ctx = makeCtx(ADMIN_ID);
       await sendInviteLink(ctx, ADMIN_ID, 'agent');
       const text = lastLink(ctx);
-      assert.ok(text.includes('Invite created for *agent*:'), text);
+      assert.ok(text.includes('Invite created for agent:'), text);
       assert.ok(text.includes('https://t.me/detritech_connectsbot?start=inv_'), text);
     });
 

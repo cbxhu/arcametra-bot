@@ -44,7 +44,7 @@ Plan: `docs/HARNESS-PROMPT.md`. Stack: Node + TypeScript + Express + grammY (web
 - Invite: friendly `/invite` buttons — DONE (uncommitted):
   - `src/invites.ts`: `inviteKeyboard()` (Agent / Co-worker / Admin, one per row), `sendInviteLink(ctx, actorId, role)` (create + audit + reply with link), `handleInviteCallback(ctx)` (button tap: admin gate, answer callback, create + send link)
   - `src/bot.ts`: `/invite <admin|agent|co-worker>` direct form kept as before; `/invite` with no role replies with the three inline buttons; `bot.callbackQuery(/^invite:(agent|co-worker|admin)$/, handleInviteCallback)` registered
-  - Invite link uses `BOT_USERNAME` or `detritech_connectsbot`
+  - Invite link uses `BOT_USERNAME` or `detritech_connectsbot`; reply sent as plain text with no `parse_mode: 'Markdown'` so the underscore in `detritech_connectsbot` is not rendered as italics and the username appears with no alterations
   - `tests/invite-command.test.ts`: 9 tests (keyboard shape, link username, each button creates + replies with link, non-admin rejected, direct form shares sendInviteLink path)
 
 ## Steps pending
