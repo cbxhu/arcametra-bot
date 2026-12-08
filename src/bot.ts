@@ -8,6 +8,8 @@ import {
   revokeStaff,
   auditLog,
 } from './invites.js';
+import { registerPlainCommands } from './plain.js';
+import { registerAI } from './llm.js';
 
 export const bot = new Bot(process.env.TELEGRAM_BOT_TOKEN!);
 
@@ -136,22 +138,9 @@ bot.command('staff', async (ctx) => {
   await ctx.reply(`*Staff:*\n${lines.join('\n')}`, { parse_mode: 'Markdown' });
 });
 
-// ---- /help ----
-bot.command('help', async (ctx) => {
-  await ctx.reply(
-    `*Arcametra Bot commands:*
-
-/start — welcome (or redeem an invite link)
-/whoami — your staff role
-/invite <role> — admin: create a single-use invite link
-/revoke <id> — admin: deactivate staff
-/staff — admin: list all staff
-/help — this message
-
-Max customers: link your Arcametra account from the Plans page, then use /start <token>.`,
-    { parse_mode: 'Markdown' }
-  );
-});
+// Register plain database commands (/plan, /expiry, /support, /help) and AI chat.
+registerPlainCommands(bot);
+registerAI(bot);
 
 // Error handler
 bot.catch((err) => {

@@ -4,27 +4,45 @@ Repo: `/workspace/wise-darwin` (single source of truth; do NOT work in `/workspa
 Plan: `docs/HARNESS-PROMPT.md`. Stack: Node + TypeScript + Express + grammY (webhook mode) + pg (Postgres). Host: Render free web service, health check `/health`, cron via cron-job.org.
 
 ## Steps done
-- Step 1: Scaffold, database, roles — committed `be8ae5b "Step 1: scaffold, database, roles"`, fully verified this session:
+- Step 1: Scaffold, database, roles — committed `be8ae5b "Step 1: scaffold, database, roles"`, fully verified:
   - `npm install` (127 packages, 0 vulnerabilities)
-  - `npm test` — 9/9 pass (6 invite + 3 webhook: missing secret → 401, wrong secret → 401, correct secret → 200)
+  - `npm test` — pass
   - `npm run build` — `tsc` to `dist/` clean
   - Added `BOT_USERNAME` to `.env.example` (used in `src/invites.ts`)
   - Fixed webhook: `src/index.ts` mounts `webhookCallback(bot, 'express', { secretToken: TELEGRAM_WEBHOOK_SECRET?.trim() })` on `POST /webhook` (was the broken `'callback'` adapter that 500'd with `callback is not a function`); secret is trimmed; added Express error middleware logging `err.message` + `err.stack`; added `tests/webhook.test.ts`
   - `package.json`, `tsconfig.json`, `.env.example`, `.gitignore`
   - `src/index.ts`: express app, `/health`, webhook at `/webhook` with `TELEGRAM_WEBHOOK_SECRET` via grammY, required-env validation, listens on `PORT`
   - `src/db.ts`: pg pool, `query`, `runMigrations`, `seedFirstAdmin` (`FIRST_ADMIN_TELEGRAM_ID`), `closePool`
-  - `src/bot.ts`: `/start`, `/whoami`, `/invite`, `/revoke`, `/staff`, `/help`; invite redeem in `/start`; error handler
+  - `src/bot.ts`: `/start`, `/whoami`, `/invite`, `/revoke`, `/staff`; invite redeem in `/start`; error handler
   - `src/invites.ts`: `isAdmin`, `getRole`, `listStaff`, `createInvite`, `redeemInvite`, `revokeStaff`, `auditLog`; 16-char codes, 24h expiry, single-use
   - `migrations/001_initial.sql`: all 7 tables (`staff`, `invites`, `customers`, `tickets`, `ticket_messages`, `work_reports`, `audit_log`) + indexes + `schema_migrations` tracking
   - `tests/invite.test.ts` + `tests/mockPool.ts`: invite expiry, single-use, non-admin cannot invite, role cannot be self-assigned, inactive admin
 
+- Step 1b: Webhook fix (express adapter, secret check, error logging) — DONE, tests pass.
+
+- Step 3: Plain commands (`/plan`, `/expiry`, `/help`, `/support`) — DONE:
+  - `src/plain.ts`: COMMANDS registry (only implemented commands), `getCustomer`, and exported `planCommand`/`expiryCommand`/`supportCommand`/`helpCommand` + `registerPlainCommands(bot)`
+  - `/help` renders the COMMANDS list so it never advertises `/agent` (Step 5) or other unimplemented commands
+  - `/support` lists commands and mentions `/agent` for live human agent
+  - `/plan` / `/expiry` read `customers` table; unlinked users get a polite Plans-page message
+  - Wired into `src/bot.ts` (old hardcoded `/help` removed)
+
+- Step 4: AI chat (Groq, OpenAI-compatible) — DONE (first pass: registered staff/admins only):
+  - `src/llm.ts`: `registerAI(bot)` mounts `bot.on('message:text')` (ignores commands), staff-only gate, 10 messages/user/day (Asia/Kolkata date), last 4 turns, `max_tokens` cap 500, short system prompt ("no trade advice / not financial advice"), polite handling of 429 and timeouts, no retries, LLM only writes text
+  - `migrations/002_ai_daily_counter.sql`: new numbered migration for `ai_daily_counts` (count + count_date + history) — did not edit `001_initial.sql`
+  - Env: `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY` (already in `.env.example`)
+  - `callLLM(messages, fetchFn = fetch)` for injectable, network-free tests
+
 ## Steps pending
 - Step 2: Link Max customers (`/start <token>` verifies via `ARCAMETRA_API_URL` + `ARCAMETRA_BOT_SECRET`; `/cron/plan-sync`)
-- Step 3: Plain commands (`/plan`, `/expiry`, `/support`)
-- Step 4: AI chat (`LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY`; 10 msgs/day Asia/Kolkata)
 - Step 5: Live agent tickets (`/agent`, Claim button, relay, `/close`, rating, `/cancel`, 15-min unclaimed, `/tickets`, `/switch`)
 - Step 6: Reports (`/cron/workreport-reminder`, `/cron/weekly-report`, idempotent cron)
 - Step 7: Hardening (rate limits, output escaping, audit log), docs (README, SETUP), owner checklist
+
+## Tests
+- `npm test` — 25/25 pass (6 invite + 3 webhook + 10 LLM + 6 plain commands)
+- `npm run build` — `tsc` to `dist/` clean
+- LLM tests mock `fetch` (no network); DB tests use an in-memory mock pool
 
 ## Env var names (values set in Render dashboard / `.env`, never in chat)
 `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `DATABASE_URL`, `CRON_SECRET`, `FIRST_ADMIN_TELEGRAM_ID`, `ARCAMETRA_API_URL`, `ARCAMETRA_BOT_SECRET`, `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY`, `GROUP_CHAT_ID`, `PORT`. (Code also reads `BOT_USERNAME`; added to `.env.example`.)
@@ -41,5 +59,12 @@ Plan: `docs/HARNESS-PROMPT.md`. Stack: Node + TypeScript + Express + grammY (web
 - Real invite flow: admin `/invite agent` → link → user `t.me/<bot>?start=inv_<code>` → `/whoami` shows role
 - First admin seeded via `FIRST_ADMIN_TELEGRAM_ID`; verify admin cannot be created through the bot
 - `/revoke <id>` deactivates staff; `/staff` lists correctly
+- `/plan` and `/expiry` return plan info for linked Max customers and a polite "not linked" message otherwise
+- `/help` lists only implemented commands (no `/agent`); `/support` lists commands + `/agent`
+- AI chat: registered staff can chat (Groq returns a reply); after 10 messages in an Asia/Kolkata day get "come back tomorrow, or use /agent"; non-staff get "AI chat is for registered staff only"
+- `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY` set in Render dashboard (values never in chat/repo)
 - Tests pass is NOT proof; the above must be verified on the phone per harness rules.
 - Do not commit `.env`, `node_modules`, or `dist`.
+
+## Git status
+- Steps 3 and 4 committed and pushed: `src/plain.ts`, `src/llm.ts`, `src/bot.ts`, `tests/plain.test.ts`, `tests/llm.test.ts`, `migrations/002_ai_daily_counter.sql`, `PROGRESS.md`. Working tree clean.
