@@ -1,3 +1,4 @@
+import { InlineKeyboard, type Context } from 'grammy';
 import { query } from './db.js';
 
 type InviteRow = {
@@ -65,7 +66,7 @@ export async function createInvite(
     [code, role, actorId, expiresAt]
   );
 
-  const botUsername = process.env.BOT_USERNAME || 'arcametra_bot';
+  const botUsername = process.env.BOT_USERNAME || 'detritech_connectsbot';
   return {
     code,
     role,
@@ -127,4 +128,48 @@ export async function auditLog(
     'INSERT INTO audit_log (actor_id, action, target) VALUES ($1, $2, $3)',
     [actorId ?? null, action, target ?? null]
   );
+}
+
+/** Three inline buttons: Agent, Co-worker, Admin. One button per row. */
+export function inviteKeyboard(): InlineKeyboard {
+  return new InlineKeyboard()
+    .text('Agent', 'invite:agent')
+    .row()
+    .text('Co-worker', 'invite:co-worker')
+    .row()
+    .text('Admin', 'invite:admin');
+}
+
+/** Create a single-use invite and send the link as a reply. */
+export async function sendInviteLink(
+  ctx: Context,
+  actorId: bigint,
+  role: 'admin' | 'agent' | 'co-worker'
+): Promise<void> {
+  const result = await createInvite(actorId, role);
+  if (!result) {
+    await ctx.reply('Failed to create invite.');
+    return;
+  }
+  await auditLog(actorId, 'create_invite', `role=${result.role}`);
+  await ctx.reply(
+    `✅ Invite created for *${result.role}*:\n${result.link}\n\nSingle-use, expires in 24 hours.`,
+    { parse_mode: 'Markdown' }
+  );
+}
+
+/** Handles taps on the /invite role buttons, creating the invite and sending the link. */
+export async function handleInviteCallback(ctx: Context): Promise<void> {
+  await ctx.answerCallbackQuery();
+  const actorId = BigInt(ctx.from!.id);
+  if (!(await isAdmin(actorId))) {
+    await ctx.reply('Admin only.');
+    return;
+  }
+  const data = ctx.callbackQuery!.data!;
+  const role = data.slice('invite:'.length) as
+    | 'admin'
+    | 'agent'
+    | 'co-worker';
+  await sendInviteLink(ctx, actorId, role);
 }

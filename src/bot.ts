@@ -3,10 +3,12 @@ import {
   isAdmin,
   getRole,
   listStaff,
-  createInvite,
   redeemInvite,
   revokeStaff,
   auditLog,
+  inviteKeyboard,
+  sendInviteLink,
+  handleInviteCallback,
 } from './invites.js';
 import { registerPlainCommands } from './plain.js';
 import { registerAI } from './llm.js';
@@ -65,7 +67,7 @@ bot.command('whoami', async (ctx) => {
   await ctx.reply(`Your role: *${role}*.`, { parse_mode: 'Markdown' });
 });
 
-// ---- /invite <role> (admin only) ----
+// ---- /invite [role] (admin only) ----
 bot.command('invite', async (ctx) => {
   const actorId = userId(ctx);
   if (!(await isAdmin(actorId))) {
@@ -77,23 +79,25 @@ bot.command('invite', async (ctx) => {
     | 'admin'
     | 'agent'
     | 'co-worker';
-  if (!role || !['admin', 'agent', 'co-worker'].includes(role)) {
-    await ctx.reply('Usage: /invite <admin|agent|co-worker>');
+
+  if (role) {
+    // Direct form: /invite <admin|agent|co-worker> — works as before.
+    if (!['admin', 'agent', 'co-worker'].includes(role)) {
+      await ctx.reply('Usage: /invite <admin|agent|co-worker>');
+      return;
+    }
+    await sendInviteLink(ctx, actorId, role);
     return;
   }
 
-  const result = await createInvite(actorId, role);
-  if (!result) {
-    await ctx.reply('Failed to create invite.');
-    return;
-  }
-
-  await auditLog(actorId, 'create_invite', `role=${result.role}`);
-  await ctx.reply(
-    `✅ Invite created for *${result.role}*:\n${result.link}\n\nSingle-use, expires in 24 hours.`,
-    { parse_mode: 'Markdown' }
-  );
+  // No role: show friendly role buttons.
+  await ctx.reply('Choose a role for the invite:', {
+    reply_markup: inviteKeyboard(),
+  });
 });
+
+// Invite role button taps: create the invite and send the link.
+bot.callbackQuery(/^invite:(agent|co-worker|admin)$/, handleInviteCallback);
 
 // ---- /revoke <telegram_id> (admin only) ----
 bot.command('revoke', async (ctx) => {

@@ -8,13 +8,13 @@ Plan: `docs/HARNESS-PROMPT.md`. Stack: Node + TypeScript + Express + grammY (web
   - `npm install` (127 packages, 0 vulnerabilities)
   - `npm test` — pass
   - `npm run build` — `tsc` to `dist/` clean
-  - Added `BOT_USERNAME` to `.env.example` (used in `src/invites.ts`)
+  - Added `BOT_USERNAME` to `.env.example` (used in `src/invites.ts`; default fallback is `detritech_connectsbot`)
   - Fixed webhook: `src/index.ts` mounts `webhookCallback(bot, 'express', { secretToken: TELEGRAM_WEBHOOK_SECRET?.trim() })` on `POST /webhook` (was the broken `'callback'` adapter that 500'd with `callback is not a function`); secret is trimmed; added Express error middleware logging `err.message` + `err.stack`; added `tests/webhook.test.ts`
   - `package.json`, `tsconfig.json`, `.env.example`, `.gitignore`
   - `src/index.ts`: express app, `/health`, webhook at `/webhook` with `TELEGRAM_WEBHOOK_SECRET` via grammY, required-env validation, listens on `PORT`
   - `src/db.ts`: pg pool, `query`, `runMigrations`, `seedFirstAdmin` (`FIRST_ADMIN_TELEGRAM_ID`), `closePool`
   - `src/bot.ts`: `/start`, `/whoami`, `/invite`, `/revoke`, `/staff`; invite redeem in `/start`; error handler
-  - `src/invites.ts`: `isAdmin`, `getRole`, `listStaff`, `createInvite`, `redeemInvite`, `revokeStaff`, `auditLog`; 16-char codes, 24h expiry, single-use
+  - `src/invites.ts`: `isAdmin`, `getRole`, `listStaff`, `createInvite`, `redeemInvite`, `revokeStaff`, `auditLog`; plus `inviteKeyboard()`, `sendInviteLink()`, `handleInviteCallback()` for the friendly `/invite` buttons; 16-char codes, 24h expiry, single-use; invite link uses `BOT_USERNAME` or `detritech_connectsbot`
   - `migrations/001_initial.sql`: all 7 tables (`staff`, `invites`, `customers`, `tickets`, `ticket_messages`, `work_reports`, `audit_log`) + indexes + `schema_migrations` tracking
   - `tests/invite.test.ts` + `tests/mockPool.ts`: invite expiry, single-use, non-admin cannot invite, role cannot be self-assigned, inactive admin
 
@@ -40,6 +40,12 @@ Plan: `docs/HARNESS-PROMPT.md`. Stack: Node + TypeScript + Express + grammY (web
   - `src/bot.ts`: wired `registerMenu(bot)`; old behavior preserved (all text commands still work)
   - `tests/menu.test.ts`: 12 tests (keyboard shape, reply vs edit, plan/ai/agent/help/staff/tickets actions)
 
+- Invite: friendly `/invite` buttons — DONE (uncommitted):
+  - `src/invites.ts`: `inviteKeyboard()` (Agent / Co-worker / Admin, one per row), `sendInviteLink(ctx, actorId, role)` (create + audit + reply with link), `handleInviteCallback(ctx)` (button tap: admin gate, answer callback, create + send link)
+  - `src/bot.ts`: `/invite <admin|agent|co-worker>` direct form kept as before; `/invite` with no role replies with the three inline buttons; `bot.callbackQuery(/^invite:(agent|co-worker|admin)$/, handleInviteCallback)` registered
+  - Invite link uses `BOT_USERNAME` or `detritech_connectsbot`
+  - `tests/invite-command.test.ts`: 9 tests (keyboard shape, link username, each button creates + replies with link, non-admin rejected, direct form shares sendInviteLink path)
+
 ## Steps pending
 - Step 2: Link Max customers (`/start <token>` verifies via `ARCAMETRA_API_URL` + `ARCAMETRA_BOT_SECRET`; `/cron/plan-sync`)
 - Step 5: Live agent tickets (`/agent`, Claim button, relay, `/close`, rating, `/cancel`, 15-min unclaimed, `/tickets`, `/switch`)
@@ -47,7 +53,7 @@ Plan: `docs/HARNESS-PROMPT.md`. Stack: Node + TypeScript + Express + grammY (web
 - Step 7: Hardening (rate limits, output escaping, audit log), docs (README, SETUP), owner checklist
 
 ## Tests
-- `npm test` — 38/38 pass (6 invite + 3 webhook + 10 LLM + 6 plain commands + 12 menu)
+- `npm test` — 46/46 pass (6 invite + 3 webhook + 10 LLM + 6 plain commands + 12 menu + 9 invite-command)
 - `npm run build` — `tsc` to `dist/` clean
 - LLM tests mock `fetch` (no network); DB tests use an in-memory mock pool
 
@@ -76,4 +82,7 @@ Plan: `docs/HARNESS-PROMPT.md`. Stack: Node + TypeScript + Express + grammY (web
 
 ## Git status
 - Steps 3 and 4 committed and pushed: `src/plain.ts`, `src/llm.ts`, `src/bot.ts`, `tests/plain.test.ts`, `tests/llm.test.ts`, `migrations/002_ai_daily_counter.sql`, `PROGRESS.md`.
-- Menu (uncommitted, per "don't commit or push" instruction): `src/menu.ts`, `src/bot.ts`, `src/plain.ts`, `tests/menu.test.ts`, `PROGRESS.md`. To ship: `cd /workspace/wise-darwin && git add -A && git commit -m "Step: inline keyboard main menu (/menu, /start shows menu, button edits same message)" && git push origin main`
+- Uncommitted (per "don't commit or push" instruction):
+  - Menu: `src/menu.ts`, `src/bot.ts`, `src/plain.ts`, `tests/menu.test.ts`, `PROGRESS.md`.
+  - Invite buttons: `src/invites.ts`, `src/bot.ts`, `tests/invite-command.test.ts`, `PROGRESS.md`.
+- To ship everything: `cd /workspace/wise-darwin && git add -A && git commit -m "Invite: detritech_connectsbot username + friendly /invite role buttons" && git push origin main`
